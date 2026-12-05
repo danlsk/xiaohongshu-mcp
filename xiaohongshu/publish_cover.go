@@ -30,12 +30,17 @@ func setVideoCover(page *rod.Page, coverPath string) error {
 	}
 
 	// 切到“上传封面”页签
-	tab, err := pp.ElementR("h6.d-tabs-header-label", "^\\s*上传封面\\s*$")
+	// 点整个页签头而不是里面的文字；弹窗有打开动画，先稍等
+	time.Sleep(time.Second)
+	tab, err := pp.ElementR(".d-tab-header-space", "^\\s*上传封面\\s*$")
 	if err != nil {
 		return errors.Wrap(err, "未找到上传封面页签")
 	}
 	if err := humanize.Click(tab); err != nil {
-		return errors.Wrap(err, "切换上传封面页签失败")
+		// 被弹窗动画层挡住时退回 DOM 点击
+		if _, jsErr := tab.Eval(`() => this.click()`); jsErr != nil {
+			return errors.Wrapf(err, "切换上传封面页签失败（DOM 点击也失败: %v）", jsErr)
+		}
 	}
 
 	input, err := waitCoverImageInput(pp)
@@ -52,7 +57,9 @@ func setVideoCover(page *rod.Page, coverPath string) error {
 		return err
 	}
 	if err := humanize.Click(confirm); err != nil {
-		return errors.Wrap(err, "点击封面确定失败")
+		if _, jsErr := confirm.Eval(`() => this.click()`); jsErr != nil {
+			return errors.Wrapf(err, "点击封面确定失败（DOM 点击也失败: %v）", jsErr)
+		}
 	}
 
 	if err := waitCoverModalClosed(page, 15*time.Second); err != nil {

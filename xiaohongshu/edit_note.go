@@ -106,6 +106,14 @@ func openNoteEditor(page *rod.Page, title string) error {
 			if err != nil {
 				return err
 			}
+			// 操作按钮平时 opacity:0，悬停卡片才显示
+			if err := card.ScrollIntoView(); err != nil {
+				return errors.Wrap(err, "滚动到笔记卡片失败")
+			}
+			if err := humanize.Hover(card); err != nil {
+				return errors.Wrap(err, "悬停笔记卡片失败")
+			}
+			time.Sleep(300 * time.Millisecond)
 			if err := humanize.Click(btn); err != nil {
 				return errors.Wrap(err, "点击编辑按钮失败")
 			}
