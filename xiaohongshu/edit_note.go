@@ -22,6 +22,7 @@ type EditNoteContent struct {
 	Tags      []string // 新话题，随正文一起重写；只改话题时 Content 也要给
 	VideoPath string   // 替换视频
 	CoverPath string   // 替换封面（仅视频笔记）
+	Extras    PostExtras
 }
 
 func noteManagerURL(host string) string {
@@ -34,7 +35,7 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 	if strings.TrimSpace(c.NoteTitle) == "" {
 		return errors.New("缺少要编辑的笔记标题")
 	}
-	if c.NewTitle == "" && c.Content == "" && len(c.Tags) == 0 && c.VideoPath == "" && c.CoverPath == "" {
+	if c.NewTitle == "" && c.Content == "" && len(c.Tags) == 0 && c.VideoPath == "" && c.CoverPath == "" && !c.Extras.AIGenerated && c.Extras.Location == "" {
 		return errors.New("没有要修改的内容")
 	}
 	if len(c.Tags) > 0 && c.Content == "" {
@@ -78,6 +79,10 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 		if err := replaceContent(ctx, pp, c.Content, c.Tags); err != nil {
 			return err
 		}
+	}
+
+	if err := applyExtras(ctx, pp, c.Extras); err != nil {
+		return err
 	}
 
 	if err := clickEditSave(pp); err != nil {
