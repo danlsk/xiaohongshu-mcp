@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/input"
+	"github.com/go-rod/rod/lib/proto"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
 	"github.com/xpzouying/xiaohongshu-mcp/humanize"
@@ -41,6 +42,7 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 	}
 
 	pp := page.Context(ctx).Timeout(15 * time.Minute)
+	acceptDialogs(pp)
 
 	host, err := ensureCreatorSession(pp)
 	if err != nil {
@@ -78,7 +80,7 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 		}
 	}
 
-	if err := clickPublishButton(pp); err != nil {
+	if err := clickEditSave(pp); err != nil {
 		return err
 	}
 	return waitEditSuccess(pp, 20*time.Second)
@@ -249,6 +251,35 @@ func replaceVideo(page *rod.Page, videoPath string) error {
 		return nil
 	}
 	return errors.New("编辑页未找到视频上传框（可能是图文笔记）")
+}
+
+// acceptDialogs 自动确认原生弹窗（如未保存离开的 beforeunload），避免关页时卡住
+func acceptDialogs(page *rod.Page) {
+	go page.EachEvent(func(e *proto.PageJavascriptDialogOpening) {
+		_ = proto.PageHandleJavaScriptDialog{Accept: true}.Call(page)
+	})()
+}
+
+// clickEditSave 编辑页只有一个居中的「发布」按钮（发布页是 暂存离开+发布 两个），点控件中心
+func clickEditSave(page *rod.Page) error {
+	btn, err := waitForPublishButtonClickable(page, 15*time.Second)
+	if err != nil {
+		return err
+	}
+	if err := btn.elem.ScrollIntoView(); err != nil {
+		return errors.Wrap(err, "滚动到发布按钮失败")
+	}
+	time.Sleep(200 * time.Millisecond)
+	shape, err := btn.elem.Shape()
+	if err != nil || len(shape.Quads) == 0 {
+		return errors.New("获取发布按钮位置失败")
+	}
+	r := shape.Quads[0]
+	center := proto.Point{X: (r[0] + r[4]) / 2, Y: (r[1] + r[5]) / 2}
+	if err := humanize.ClickAt(page, center); err != nil {
+		return errors.Wrap(err, "点击发布按钮失败")
+	}
+	return nil
 }
 
 // waitEditSuccess 编辑保存成功会跳到 /publish/editSuccess 或 /publish/success
