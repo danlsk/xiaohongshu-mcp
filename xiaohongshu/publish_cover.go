@@ -21,12 +21,9 @@ func setVideoCover(page *rod.Page, coverPath string) error {
 	pp := page.Timeout(60 * time.Second)
 	defer pp.CancelTimeout()
 
-	entry, err := pp.Element(".cover-edit-entry")
+	entry, err := showCoverEditEntry(pp)
 	if err != nil {
-		return errors.Wrap(err, "未找到编辑封面入口")
-	}
-	if err := entry.ScrollIntoView(); err != nil {
-		return errors.Wrap(err, "滚动到编辑封面入口失败")
+		return err
 	}
 	if err := humanize.Click(entry); err != nil {
 		return errors.Wrap(err, "点击编辑封面失败")
@@ -65,6 +62,38 @@ func setVideoCover(page *rod.Page, coverPath string) error {
 	return nil
 }
 
+// showCoverEditEntry “编辑封面”平时隐藏（尺寸为 0），鼠标悬停封面缩略图才出现。
+// 结构：.default > .operator > .cover-edit-stack > .cover-edit-entry
+func showCoverEditEntry(page *rod.Page) (*rod.Element, error) {
+	op, err := page.Element(".cover .operator")
+	if err != nil {
+		return nil, errors.Wrap(err, "未找到封面操作区")
+	}
+	thumb, err := op.Parent()
+	if err != nil {
+		return nil, errors.Wrap(err, "未找到封面缩略图")
+	}
+	if err := thumb.ScrollIntoView(); err != nil {
+		return nil, errors.Wrap(err, "滚动到封面缩略图失败")
+	}
+	if err := humanize.Hover(thumb); err != nil {
+		return nil, errors.Wrap(err, "悬停封面缩略图失败")
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		// rod 的 Visible 看真实布局，祖先 display:none 时为 false
+		entry, err := page.Element(".cover-edit-entry")
+		if err == nil {
+			if ok, _ := entry.Visible(); ok {
+				return entry, nil
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return nil, errors.New("悬停后编辑封面入口仍未出现")
+}
+
 // waitCoverImageInput 等弹窗里的图片上传框出现（页面上另一个是视频上传框）
 func waitCoverImageInput(page *rod.Page) (*rod.Element, error) {
 	for page.GetContext().Err() == nil {
@@ -91,7 +120,7 @@ func waitCoverConfirmEnabled(page *rod.Page) (*rod.Element, error) {
 			return nil, errors.Wrap(err, "查找封面确定按钮失败")
 		}
 		for _, b := range btns {
-			if !isElementVisible(b) {
+			if ok, _ := b.Visible(); !ok {
 				continue
 			}
 			cls, err := b.Attribute("class")
@@ -114,7 +143,7 @@ func waitCoverModalClosed(page *rod.Page, timeout time.Duration) error {
 		}
 		open := false
 		for _, b := range btns {
-			if isElementVisible(b) {
+			if ok, _ := b.Visible(); ok {
 				open = true
 				break
 			}
