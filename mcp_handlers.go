@@ -204,6 +204,7 @@ func (s *AppServer) handlePublishVideo(ctx context.Context, args map[string]inte
 	title, _ := args["title"].(string)
 	content, _ := args["content"].(string)
 	videoPath, _ := args["video"].(string)
+	cover, _ := args["cover"].(string)
 	tagsInterface, _ := args["tags"].([]interface{})
 	productsInterface, _ := args["products"].([]interface{})
 
@@ -241,6 +242,7 @@ func (s *AppServer) handlePublishVideo(ctx context.Context, args map[string]inte
 		Title:      title,
 		Content:    content,
 		Video:      videoPath,
+		Cover:      cover,
 		Tags:       tags,
 		ScheduleAt: scheduleAt,
 		IsOriginal: isOriginal,
@@ -265,6 +267,29 @@ func (s *AppServer) handlePublishVideo(ctx context.Context, args map[string]inte
 			Type: "text",
 			Text: resultText,
 		}},
+	}
+}
+
+// handleEditNote 处理编辑笔记
+func (s *AppServer) handleEditNote(ctx context.Context, args EditNoteArgs) *MCPToolResult {
+	logrus.Infof("MCP: 编辑笔记 - %s", args.NoteTitle)
+
+	req := &EditNoteRequest{
+		NoteTitle: args.NoteTitle,
+		NewTitle:  args.NewTitle,
+		Content:   args.Content,
+		Tags:      args.Tags,
+		Video:     args.Video,
+		Cover:     args.Cover,
+	}
+	if err := s.xiaohongshuService.EditNote(ctx, req); err != nil {
+		return &MCPToolResult{
+			Content: []MCPContent{{Type: "text", Text: "编辑失败: " + err.Error()}},
+			IsError: true,
+		}
+	}
+	return &MCPToolResult{
+		Content: []MCPContent{{Type: "text", Text: "笔记已更新: " + args.NoteTitle}},
 	}
 }
 
