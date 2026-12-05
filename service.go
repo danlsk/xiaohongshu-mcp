@@ -68,7 +68,8 @@ type PublishResponse struct {
 type PublishVideoRequest struct {
 	Title      string   `json:"title" binding:"required"`
 	Content    string   `json:"content" binding:"required"`
-	Video      string   `json:"video" binding:"required"`
+	Video      string   `json:"video" binding:"required"` // 本地路径或 http(s) 链接
+	Cover      string   `json:"cover,omitempty"`          // 自定义封面，本地路径或 http(s) 链接
 	Tags       []string `json:"tags,omitempty"`
 	ScheduleAt string   `json:"schedule_at,omitempty"` // 定时发布时间，ISO8601格式，为空则立即发布
 	IsOriginal bool     `json:"is_original,omitempty"` // 是否声明原创
@@ -298,12 +299,12 @@ func (s *XiaohongshuService) PublishVideo(ctx context.Context, req *PublishVideo
 		return nil, fmt.Errorf("标题长度超过限制")
 	}
 
-	// 本地视频文件校验
-	if req.Video == "" {
-		return nil, fmt.Errorf("必须提供本地视频文件")
+	videoPath, coverPath, err := resolveVideoAndCover(req.Video, req.Cover)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := os.Stat(req.Video); err != nil {
-		return nil, fmt.Errorf("视频文件不存在或不可访问: %v", err)
+	if videoPath == "" {
+		return nil, fmt.Errorf("必须提供视频文件")
 	}
 
 	var scheduleTime *time.Time
@@ -335,7 +336,8 @@ func (s *XiaohongshuService) PublishVideo(ctx context.Context, req *PublishVideo
 		Title:        req.Title,
 		Content:      req.Content,
 		Tags:         req.Tags,
-		VideoPath:    req.Video,
+		VideoPath:    videoPath,
+		CoverPath:    coverPath,
 		ScheduleTime: scheduleTime,
 		IsOriginal:   req.IsOriginal,
 		Visibility:   req.Visibility,
@@ -353,6 +355,68 @@ func (s *XiaohongshuService) PublishVideo(ctx context.Context, req *PublishVideo
 		Status:  "发布完成",
 	}
 	return resp, nil
+}
+
+// resolveVideoAndCover 链接先下载到本地，并校验文件存在。空值原样返回。
+func resolveVideoAndCover(video, cover string) (string, string, error) {
+	if downloader.IsImageURL(video) {
+		p, err := downloader.DownloadVideo(video, configs.GetImagesPath())
+		if err != nil {
+			return "", "", fmt.Errorf("下载视频失败: %v", err)
+		}
+		video = p
+	}
+	if video != "" {
+		if _, err := os.Stat(video); err != nil {
+			return "", "", fmt.Errorf("视频文件不存在或不可访问: %v", err)
+		}
+	}
+	if cover != "" {
+		paths, err := downloader.NewImageProcessor().ProcessImages([]string{cover})
+		if err != nil {
+			return "", "", fmt.Errorf("处理封面失败: %v", err)
+		}
+		cover = paths[0]
+		if _, err := os.Stat(cover); err != nil {
+			return "", "", fmt.Errorf("封面文件不存在或不可访问: %v", err)
+		}
+	}
+	return video, cover, nil
+}
+
+// EditNoteRequest 编辑笔记请求，空字段表示不改
+type EditNoteRequest struct {
+	NoteTitle string   `json:"note_title" binding:"required"`
+	NewTitle  string   `json:"new_title,omitempty"`
+	Content   string   `json:"content,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+	Video     string   `json:"video,omitempty"`
+	Cover     string   `json:"cover,omitempty"`
+}
+
+// EditNote 原地编辑已发布或定时的笔记（保留点赞评论）
+func (s *XiaohongshuService) EditNote(ctx context.Context, req *EditNoteRequest) error {
+	if req.NewTitle != "" && xhsutil.CalcTitleLength(req.NewTitle) > 20 {
+		return fmt.Errorf("标题长度超过限制")
+	}
+	videoPath, coverPath, err := resolveVideoAndCover(req.Video, req.Cover)
+	if err != nil {
+		return err
+	}
+
+	b := newBrowser()
+	defer b.Close()
+	page := b.NewPage()
+	defer page.Close()
+
+	return xiaohongshu.EditNote(ctx, page, xiaohongshu.EditNoteContent{
+		NoteTitle: req.NoteTitle,
+		NewTitle:  req.NewTitle,
+		Content:   req.Content,
+		Tags:      req.Tags,
+		VideoPath: videoPath,
+		CoverPath: coverPath,
+	})
 }
 
 // publishVideo 执行视频发布

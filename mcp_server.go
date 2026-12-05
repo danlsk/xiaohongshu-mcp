@@ -33,12 +33,23 @@ type PublishContentArgs struct {
 type PublishVideoArgs struct {
 	Title      string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
 	Content    string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
-	Video      string   `json:"video" jsonschema:"本地视频绝对路径（仅支持单个视频文件，如:/Users/user/video.mp4）"`
+	Video      string   `json:"video" jsonschema:"视频：本地绝对路径或 http(s) 链接（单个视频，如:/Users/user/video.mp4）"`
+	Cover      string   `json:"cover,omitempty" jsonschema:"自定义封面图片（可选）：本地路径或 http(s) 链接，建议 3:4。不填则用默认首帧"`
 	Tags       []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
 	ScheduleAt string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
 	IsOriginal bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
 	Visibility string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
 	Products   []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+}
+
+// EditNoteArgs 编辑笔记的参数，空字段表示不改
+type EditNoteArgs struct {
+	NoteTitle string   `json:"note_title" jsonschema:"要编辑的笔记当前标题，需与笔记管理里完全一致"`
+	NewTitle  string   `json:"new_title,omitempty" jsonschema:"新标题（可选）"`
+	Content   string   `json:"content,omitempty" jsonschema:"新正文（可选），整段替换，不含#话题"`
+	Tags      []string `json:"tags,omitempty" jsonschema:"新话题列表（可选），随正文一起重写，需同时提供 content"`
+	Video     string   `json:"video,omitempty" jsonschema:"替换视频（可选）：本地路径或 http(s) 链接"`
+	Cover     string   `json:"cover,omitempty" jsonschema:"替换封面（可选，仅视频笔记）：本地路径或 http(s) 链接"`
 }
 
 // SearchFeedsArgs 搜索内容的参数
@@ -414,11 +425,11 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		}),
 	)
 
-	// 工具 11: 发布视频（仅本地文件）
+	// 工具 11: 发布视频
 	mcp.AddTool(server,
 		&mcp.Tool{
 			Name:        "publish_with_video",
-			Description: "发布小红书视频内容（仅支持本地单个视频文件）",
+			Description: "发布小红书视频内容（单个视频，本地路径或链接；可选自定义封面）",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Publish Video",
 				DestructiveHint: boolPtr(true),
@@ -429,6 +440,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 				"title":       args.Title,
 				"content":     args.Content,
 				"video":       args.Video,
+				"cover":       args.Cover,
 				"tags":        convertStringsToInterfaces(args.Tags),
 				"schedule_at": args.ScheduleAt,
 				"is_original": args.IsOriginal,
@@ -436,6 +448,22 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 				"products":    convertStringsToInterfaces(args.Products),
 			}
 			result := appServer.handlePublishVideo(ctx, argsMap)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 编辑已发布/定时笔记（原地更新，保留点赞）
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "edit_note",
+			Description: "编辑自己已发布或定时的笔记：按标题定位，可改标题、正文+话题、替换视频或封面。原地更新，点赞评论保留",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Edit Note",
+				DestructiveHint: boolPtr(true),
+			},
+		},
+		withPanicRecovery("edit_note", func(ctx context.Context, req *mcp.CallToolRequest, args EditNoteArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleEditNote(ctx, args)
 			return convertToMCPResult(result), nil, nil
 		}),
 	)
