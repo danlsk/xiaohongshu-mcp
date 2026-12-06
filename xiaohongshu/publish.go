@@ -1299,6 +1299,10 @@ func findTopicItem(page *rod.Page, tag string) (*rod.Element, error) {
 		if !topicTextMatches(name, tag) {
 			continue
 		}
+		// 「新建话题」行名字也完全一致，选它会新建话题；只用已存在的话题
+		if _, _, isNew := readTopicItem(item); isNew {
+			continue
+		}
 		visible, err := item.Visible()
 		if err != nil {
 			return nil, err

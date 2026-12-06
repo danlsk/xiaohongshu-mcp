@@ -10,7 +10,6 @@ import (
 	"github.com/go-rod/rod/lib/input"
 	"github.com/go-rod/rod/lib/proto"
 	"github.com/pkg/errors"
-	"github.com/sirupsen/logrus"
 	"github.com/xpzouying/xiaohongshu-mcp/humanize"
 )
 
@@ -22,6 +21,7 @@ type EditNoteContent struct {
 	Tags      []string // 新话题，随正文一起重写；只改话题时 Content 也要给
 	VideoPath string   // 替换视频
 	CoverPath string   // 替换封面（仅视频笔记）
+	Images    []string // 替换图片（仅图文笔记），按此顺序
 	Extras    PostExtras
 }
 
@@ -35,7 +35,7 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 	if strings.TrimSpace(c.NoteTitle) == "" {
 		return errors.New("缺少要编辑的笔记标题")
 	}
-	if c.NewTitle == "" && c.Content == "" && len(c.Tags) == 0 && c.VideoPath == "" && c.CoverPath == "" && !c.Extras.AIGenerated && c.Extras.Location == "" {
+	if c.NewTitle == "" && c.Content == "" && len(c.Tags) == 0 && c.VideoPath == "" && c.CoverPath == "" && len(c.Images) == 0 && !c.Extras.AIGenerated && c.Extras.Location == "" {
 		return errors.New("没有要修改的内容")
 	}
 	if len(c.Tags) > 0 && c.Content == "" {
@@ -45,15 +45,8 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 	pp := page.Context(ctx).Timeout(15 * time.Minute)
 	acceptDialogs(pp)
 
-	host, err := ensureCreatorSession(pp)
-	if err != nil {
+	if err := openNoteManager(pp); err != nil {
 		return err
-	}
-	if err := pp.Navigate(noteManagerURL(host)); err != nil {
-		return errors.Wrap(err, "打开笔记管理失败")
-	}
-	if err := pp.WaitLoad(); err != nil {
-		logrus.Warnf("等待笔记管理加载出现问题: %v，继续尝试", err)
 	}
 
 	if err := openNoteEditor(pp, c.NoteTitle); err != nil {
@@ -62,6 +55,11 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 
 	if c.VideoPath != "" {
 		if err := replaceVideo(pp, c.VideoPath); err != nil {
+			return err
+		}
+	}
+	if len(c.Images) > 0 {
+		if err := replaceImages(pp, c.Images); err != nil {
 			return err
 		}
 	}
@@ -91,46 +89,23 @@ func EditNote(ctx context.Context, page *rod.Page, c EditNoteContent) error {
 	return waitEditSuccess(pp, 20*time.Second)
 }
 
-// openNoteEditor 按标题找到笔记卡片并点编辑（删除按钮右侧，编辑在它左边）
+// openNoteEditor 按标题找到笔记卡片并点编辑（删除按钮左边那个）
 func openNoteEditor(page *rod.Page, title string) error {
-	title = strings.TrimSpace(title)
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		cards, err := page.Elements(".note-card")
-		if err != nil {
-			return errors.Wrap(err, "读取笔记列表失败")
-		}
-		for _, card := range cards {
-			t, err := card.Element(".note-card__title")
-			if err != nil {
-				continue
-			}
-			text, err := t.Text()
-			if err != nil || strings.TrimSpace(text) != title {
-				continue
-			}
-			btn, err := editButton(card)
-			if err != nil {
-				return err
-			}
-			// 操作按钮平时 opacity:0，悬停卡片才显示
-			if err := card.ScrollIntoView(); err != nil {
-				return errors.Wrap(err, "滚动到笔记卡片失败")
-			}
-			if err := humanize.Hover(card); err != nil {
-				return errors.Wrap(err, "悬停笔记卡片失败")
-			}
-			time.Sleep(300 * time.Millisecond)
-			if err := humanize.Click(btn); err != nil {
-				return errors.Wrap(err, "点击编辑按钮失败")
-			}
-			return waitEditorReady(page)
-		}
-		if time.Now().After(deadline) {
-			return errors.Errorf("笔记管理首页未找到标题为 %q 的笔记", title)
-		}
-		time.Sleep(time.Second)
+	card, err := findNoteCard(page, title)
+	if err != nil {
+		return err
 	}
+	btn, err := editButton(card)
+	if err != nil {
+		return err
+	}
+	if err := hoverCard(card); err != nil {
+		return err
+	}
+	if err := humanize.Click(btn); err != nil {
+		return errors.Wrap(err, "点击编辑按钮失败")
+	}
+	return waitEditorReady(page)
 }
 
 // editButton 取删除按钮前一个操作按钮，绝不返回删除按钮
