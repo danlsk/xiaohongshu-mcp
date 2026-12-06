@@ -18,38 +18,44 @@ func boolPtr(b bool) *bool { return &b }
 
 // PublishContentArgs 发布内容的参数
 type PublishContentArgs struct {
-	Title      string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
-	Content    string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
-	Images     []string `json:"images" jsonschema:"图片路径列表（至少需要1张图片）。支持两种方式：1. HTTP/HTTPS图片链接（自动下载）；2. 本地图片绝对路径（推荐，如:/Users/user/image.jpg）"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
-	AtUsers    []string `json:"at_users,omitempty" jsonschema:"需要@的用户列表（可选），如 [小明, 小红|0123456789abcdef01234567, 0123456789abcdef01234567]。支持 昵称、昵称|user_id、user_id 三种写法（纯 id 会当查询词搜索并取第一个候选，插入后校验 userId）。找不到同名用户时退化为纯文本 @昵称，不会阻断发布"`
-	ScheduleAt string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
-	IsOriginal bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
-	Visibility string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
-	Products   []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	Title       string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
+	Content     string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
+	Images      []string `json:"images" jsonschema:"图片路径列表（至少需要1张图片）。支持两种方式：1. HTTP/HTTPS图片链接（自动下载）；2. 本地图片绝对路径（推荐，如:/Users/user/image.jpg）"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
+	AtUsers     []string `json:"at_users,omitempty" jsonschema:"需要@的用户列表（可选），如 [小明, 小红|0123456789abcdef01234567, 0123456789abcdef01234567]。支持 昵称、昵称|user_id、user_id 三种写法（纯 id 会当查询词搜索并取第一个候选，插入后校验 userId）。找不到同名用户时退化为纯文本 @昵称，不会阻断发布"`
+	ScheduleAt  string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
+	IsOriginal  bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
+	Visibility  string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
+	Products    []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	AIGenerated bool     `json:"ai_generated,omitempty" jsonschema:"是否声明「笔记含AI合成内容」（可选），AI 生成的图片/视频/配音请设为 true"`
+	Location    string   `json:"location,omitempty" jsonschema:"地点（可选），填搜索结果里完整的地点名称，如 BestPricePiano - Symphonic Music；找不到完全一致的结果会报错"`
 }
 
 // PublishVideoArgs 发布视频的参数（仅支持本地单个视频文件）
 type PublishVideoArgs struct {
-	Title      string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
-	Content    string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
-	Video      string   `json:"video" jsonschema:"视频：本地绝对路径或 http(s) 链接（单个视频，如:/Users/user/video.mp4）"`
-	Cover      string   `json:"cover,omitempty" jsonschema:"自定义封面图片（可选）：本地路径或 http(s) 链接，建议 3:4。不填则用默认首帧"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
-	ScheduleAt string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
-	IsOriginal bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
-	Visibility string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
-	Products   []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	Title       string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
+	Content     string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
+	Video       string   `json:"video" jsonschema:"视频：本地绝对路径或 http(s) 链接（单个视频，如:/Users/user/video.mp4）"`
+	Cover       string   `json:"cover,omitempty" jsonschema:"自定义封面图片（可选）：本地路径或 http(s) 链接，建议 3:4。不填则用默认首帧"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
+	ScheduleAt  string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
+	IsOriginal  bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
+	Visibility  string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
+	Products    []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	AIGenerated bool     `json:"ai_generated,omitempty" jsonschema:"是否声明「笔记含AI合成内容」（可选），AI 生成的图片/视频/配音请设为 true"`
+	Location    string   `json:"location,omitempty" jsonschema:"地点（可选），填搜索结果里完整的地点名称，如 BestPricePiano - Symphonic Music；找不到完全一致的结果会报错"`
 }
 
 // EditNoteArgs 编辑笔记的参数，空字段表示不改
 type EditNoteArgs struct {
-	NoteTitle string   `json:"note_title" jsonschema:"要编辑的笔记当前标题，需与笔记管理里完全一致"`
-	NewTitle  string   `json:"new_title,omitempty" jsonschema:"新标题（可选）"`
-	Content   string   `json:"content,omitempty" jsonschema:"新正文（可选），整段替换，不含#话题"`
-	Tags      []string `json:"tags,omitempty" jsonschema:"新话题列表（可选），随正文一起重写，需同时提供 content"`
-	Video     string   `json:"video,omitempty" jsonschema:"替换视频（可选）：本地路径或 http(s) 链接"`
-	Cover     string   `json:"cover,omitempty" jsonschema:"替换封面（可选，仅视频笔记）：本地路径或 http(s) 链接"`
+	NoteTitle   string   `json:"note_title" jsonschema:"要编辑的笔记当前标题，需与笔记管理里完全一致"`
+	NewTitle    string   `json:"new_title,omitempty" jsonschema:"新标题（可选）"`
+	Content     string   `json:"content,omitempty" jsonschema:"新正文（可选），整段替换，不含#话题"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"新话题列表（可选），随正文一起重写，需同时提供 content"`
+	Video       string   `json:"video,omitempty" jsonschema:"替换视频（可选）：本地路径或 http(s) 链接"`
+	Cover       string   `json:"cover,omitempty" jsonschema:"替换封面（可选，仅视频笔记）：本地路径或 http(s) 链接"`
+	AIGenerated bool     `json:"ai_generated,omitempty" jsonschema:"设为 true 则补上「笔记含AI合成内容」声明（可选）"`
+	Location    string   `json:"location,omitempty" jsonschema:"设置地点（可选），完整地点名称"`
 }
 
 // SearchFeedsArgs 搜索内容的参数
@@ -261,15 +267,17 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		withPanicRecovery("publish_content", func(ctx context.Context, req *mcp.CallToolRequest, args PublishContentArgs) (*mcp.CallToolResult, any, error) {
 			// 转换参数格式到现有的 handler
 			argsMap := map[string]interface{}{
-				"title":       args.Title,
-				"content":     args.Content,
-				"images":      convertStringsToInterfaces(args.Images),
-				"tags":        convertStringsToInterfaces(args.Tags),
-				"at_users":    convertStringsToInterfaces(args.AtUsers),
-				"schedule_at": args.ScheduleAt,
-				"is_original": args.IsOriginal,
-				"visibility":  args.Visibility,
-				"products":    convertStringsToInterfaces(args.Products),
+				"title":        args.Title,
+				"content":      args.Content,
+				"images":       convertStringsToInterfaces(args.Images),
+				"tags":         convertStringsToInterfaces(args.Tags),
+				"at_users":     convertStringsToInterfaces(args.AtUsers),
+				"schedule_at":  args.ScheduleAt,
+				"is_original":  args.IsOriginal,
+				"visibility":   args.Visibility,
+				"products":     convertStringsToInterfaces(args.Products),
+				"ai_generated": args.AIGenerated,
+				"location":     args.Location,
 			}
 			result := appServer.handlePublishContent(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
@@ -437,15 +445,17 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		},
 		withPanicRecovery("publish_with_video", func(ctx context.Context, req *mcp.CallToolRequest, args PublishVideoArgs) (*mcp.CallToolResult, any, error) {
 			argsMap := map[string]interface{}{
-				"title":       args.Title,
-				"content":     args.Content,
-				"video":       args.Video,
-				"cover":       args.Cover,
-				"tags":        convertStringsToInterfaces(args.Tags),
-				"schedule_at": args.ScheduleAt,
-				"is_original": args.IsOriginal,
-				"visibility":  args.Visibility,
-				"products":    convertStringsToInterfaces(args.Products),
+				"title":        args.Title,
+				"content":      args.Content,
+				"video":        args.Video,
+				"cover":        args.Cover,
+				"tags":         convertStringsToInterfaces(args.Tags),
+				"schedule_at":  args.ScheduleAt,
+				"is_original":  args.IsOriginal,
+				"visibility":   args.Visibility,
+				"products":     convertStringsToInterfaces(args.Products),
+				"ai_generated": args.AIGenerated,
+				"location":     args.Location,
 			}
 			result := appServer.handlePublishVideo(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil

@@ -176,6 +176,8 @@ func (s *AppServer) handlePublishContent(ctx context.Context, args map[string]in
 		Visibility: visibility,
 		Products:   products,
 	}
+	req.AIGenerated, _ = args["ai_generated"].(bool)
+	req.Location, _ = args["location"].(string)
 
 	result, err := s.xiaohongshuService.PublishContent(ctx, req)
 	if err != nil {
@@ -249,6 +251,8 @@ func (s *AppServer) handlePublishVideo(ctx context.Context, args map[string]inte
 		Visibility: visibility,
 		Products:   products,
 	}
+	req.AIGenerated, _ = args["ai_generated"].(bool)
+	req.Location, _ = args["location"].(string)
 
 	result, err := s.xiaohongshuService.PublishVideo(ctx, req)
 	if err != nil {
@@ -275,12 +279,14 @@ func (s *AppServer) handleEditNote(ctx context.Context, args EditNoteArgs) *MCPT
 	logrus.Infof("MCP: 编辑笔记 - %s", args.NoteTitle)
 
 	req := &EditNoteRequest{
-		NoteTitle: args.NoteTitle,
-		NewTitle:  args.NewTitle,
-		Content:   args.Content,
-		Tags:      args.Tags,
-		Video:     args.Video,
-		Cover:     args.Cover,
+		NoteTitle:   args.NoteTitle,
+		NewTitle:    args.NewTitle,
+		Content:     args.Content,
+		Tags:        args.Tags,
+		Video:       args.Video,
+		Cover:       args.Cover,
+		AIGenerated: args.AIGenerated,
+		Location:    args.Location,
 	}
 	if err := s.xiaohongshuService.EditNote(ctx, req); err != nil {
 		return &MCPToolResult{
