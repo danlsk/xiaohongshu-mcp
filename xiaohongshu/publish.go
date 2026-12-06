@@ -1160,9 +1160,15 @@ func inputTags(ctx context.Context, contentElem *rod.Element, tags []string) err
 
 	time.Sleep(1 * time.Second)
 
+	page := contentElem.Page()
 	for _, tag := range tags {
 		tag = strings.TrimLeft(tag, "#")
-		if err := inputTag(ctx, contentElem, tag); err != nil {
+		// 插入话题后编辑器节点可能被重建，旧句柄会失效，每个话题前重新获取
+		elem, err := getContentElement(page, contentElemTimeout)
+		if err != nil {
+			return errors.Wrapf(err, "输入标签[%s]前重新获取正文失败", tag)
+		}
+		if err := inputTag(ctx, elem, tag); err != nil {
 			return errors.Wrapf(err, "输入标签[%s]失败", tag)
 		}
 	}
@@ -1180,6 +1186,10 @@ func inputTag(ctx context.Context, contentElem *rod.Element, tag string) error {
 		return errors.Wrap(err, "输入标签内容失败")
 	}
 
+	// 输入过程中节点也可能被重建，读取前重新获取
+	if fresh, err := getContentElement(contentElem.Page(), contentElemTimeout); err == nil {
+		contentElem = fresh
+	}
 	previous, err := contentElem.Elements("a[data-topic]")
 	if err != nil {
 		return errors.Wrap(err, "读取编辑器话题失败")
@@ -1204,10 +1214,19 @@ func verifyInsertedTopic(editor *rod.Element, previous int, tag string) error {
 	wait := editor.Timeout(time.Second)
 	defer wait.CancelTimeout()
 	var node *rod.Element
+	refreshed := 0
 	for {
 		nodes, err := wait.Elements("a[data-topic]")
 		if err != nil {
-			return errors.Wrap(err, "未确认编辑器插入话题")
+			// 编辑器节点被重建：换成新节点再读（最多 3 次）
+			refreshed++
+			fresh, ferr := findContentElement(editor.Page())
+			if ferr != nil || refreshed > 3 {
+				return errors.Wrap(err, "未确认编辑器插入话题")
+			}
+			wait.CancelTimeout()
+			wait = fresh.Timeout(time.Second)
+			continue
 		}
 		if len(nodes) > previous {
 			if len(nodes) != previous+1 {
