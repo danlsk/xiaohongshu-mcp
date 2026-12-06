@@ -54,8 +54,24 @@ type EditNoteArgs struct {
 	Tags        []string `json:"tags,omitempty" jsonschema:"新话题列表（可选），随正文一起重写，需同时提供 content"`
 	Video       string   `json:"video,omitempty" jsonschema:"替换视频（可选）：本地路径或 http(s) 链接"`
 	Cover       string   `json:"cover,omitempty" jsonschema:"替换封面（可选，仅视频笔记）：本地路径或 http(s) 链接"`
+	Images      []string `json:"images,omitempty" jsonschema:"替换全部图片（可选，仅图文笔记）：本地路径或链接，按此顺序。可用于调整图片顺序"`
 	AIGenerated bool     `json:"ai_generated,omitempty" jsonschema:"设为 true 则补上「笔记含AI合成内容」声明（可选）"`
 	Location    string   `json:"location,omitempty" jsonschema:"设置地点（可选），完整地点名称"`
+}
+
+// CheckTopicsArgs 检查话题
+type CheckTopicsArgs struct {
+	Tags []string `json:"tags" jsonschema:"要检查的话题列表，不带#，如 [钢琴, 波特曼钢琴]"`
+}
+
+// DeleteNoteArgs 删除笔记
+type DeleteNoteArgs struct {
+	NoteTitle string `json:"note_title" jsonschema:"要删除的笔记标题，需与笔记管理里完全一致。删除不可恢复"`
+}
+
+// NotePreviewArgs 笔记卡片预览
+type NotePreviewArgs struct {
+	NoteTitle string `json:"note_title" jsonschema:"笔记标题，需与笔记管理里完全一致"`
 }
 
 // SearchFeedsArgs 搜索内容的参数
@@ -459,6 +475,39 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 			}
 			result := appServer.handlePublishVideo(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "check_topics",
+			Description: "检查话题是否已存在（含浏览量），不存在时给出相近话题。只在编辑器里试输入，不会发布",
+			Annotations: &mcp.ToolAnnotations{Title: "Check Topics", ReadOnlyHint: true},
+		},
+		withPanicRecovery("check_topics", func(ctx context.Context, req *mcp.CallToolRequest, args CheckTopicsArgs) (*mcp.CallToolResult, any, error) {
+			return convertToMCPResult(appServer.handleCheckTopics(ctx, args)), nil, nil
+		}),
+	)
+
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "delete_note",
+			Description: "按标题删除自己的笔记（不可恢复）。确认弹窗中的标题与目标一致才会确定删除",
+			Annotations: &mcp.ToolAnnotations{Title: "Delete Note", DestructiveHint: boolPtr(true)},
+		},
+		withPanicRecovery("delete_note", func(ctx context.Context, req *mcp.CallToolRequest, args DeleteNoteArgs) (*mcp.CallToolResult, any, error) {
+			return convertToMCPResult(appServer.handleDeleteNote(ctx, args)), nil, nil
+		}),
+	)
+
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "note_preview",
+			Description: "返回笔记管理中该笔记卡片的截图（封面、标题、状态），用于发布后目视检查",
+			Annotations: &mcp.ToolAnnotations{Title: "Note Preview", ReadOnlyHint: true},
+		},
+		withPanicRecovery("note_preview", func(ctx context.Context, req *mcp.CallToolRequest, args NotePreviewArgs) (*mcp.CallToolResult, any, error) {
+			return convertToMCPResult(appServer.handleNotePreview(ctx, args)), nil, nil
 		}),
 	)
 

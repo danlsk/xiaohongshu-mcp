@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -285,6 +286,7 @@ func (s *AppServer) handleEditNote(ctx context.Context, args EditNoteArgs) *MCPT
 		Tags:        args.Tags,
 		Video:       args.Video,
 		Cover:       args.Cover,
+		Images:      args.Images,
 		AIGenerated: args.AIGenerated,
 		Location:    args.Location,
 	}
@@ -297,6 +299,51 @@ func (s *AppServer) handleEditNote(ctx context.Context, args EditNoteArgs) *MCPT
 	return &MCPToolResult{
 		Content: []MCPContent{{Type: "text", Text: "笔记已更新: " + args.NoteTitle}},
 	}
+}
+
+// handleCheckTopics 检查话题
+func (s *AppServer) handleCheckTopics(ctx context.Context, args CheckTopicsArgs) *MCPToolResult {
+	results, err := s.xiaohongshuService.CheckTopics(ctx, args.Tags)
+	if err != nil && len(results) == 0 {
+		return &MCPToolResult{Content: []MCPContent{{Type: "text", Text: "检查失败: " + err.Error()}}, IsError: true}
+	}
+	var sb strings.Builder
+	for _, r := range results {
+		if r.Exists {
+			fmt.Fprintf(&sb, "✅ #%s 已存在 %s\n", r.Tag, r.Views)
+		} else {
+			fmt.Fprintf(&sb, "❌ #%s 不存在", r.Tag)
+			if len(r.Suggestions) > 0 {
+				fmt.Fprintf(&sb, "，相近: %s", strings.Join(r.Suggestions, "；"))
+			}
+			sb.WriteString("\n")
+		}
+	}
+	if err != nil {
+		sb.WriteString("（部分失败: " + err.Error() + "）")
+	}
+	return &MCPToolResult{Content: []MCPContent{{Type: "text", Text: sb.String()}}}
+}
+
+// handleDeleteNote 删除笔记
+func (s *AppServer) handleDeleteNote(ctx context.Context, args DeleteNoteArgs) *MCPToolResult {
+	logrus.Infof("MCP: 删除笔记 - %s", args.NoteTitle)
+	if err := s.xiaohongshuService.DeleteNote(ctx, args.NoteTitle); err != nil {
+		return &MCPToolResult{Content: []MCPContent{{Type: "text", Text: "删除失败: " + err.Error()}}, IsError: true}
+	}
+	return &MCPToolResult{Content: []MCPContent{{Type: "text", Text: "已删除笔记: " + args.NoteTitle}}}
+}
+
+// handleNotePreview 返回笔记卡片截图
+func (s *AppServer) handleNotePreview(ctx context.Context, args NotePreviewArgs) *MCPToolResult {
+	img, err := s.xiaohongshuService.NotePreview(ctx, args.NoteTitle)
+	if err != nil {
+		return &MCPToolResult{Content: []MCPContent{{Type: "text", Text: "预览失败: " + err.Error()}}, IsError: true}
+	}
+	return &MCPToolResult{Content: []MCPContent{
+		{Type: "text", Text: "笔记管理卡片: " + args.NoteTitle},
+		{Type: "image", MimeType: "image/png", Data: base64.StdEncoding.EncodeToString(img)},
+	}}
 }
 
 // handleListFeeds 处理获取Feeds列表

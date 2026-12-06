@@ -398,6 +398,7 @@ type EditNoteRequest struct {
 	Tags        []string `json:"tags,omitempty"`
 	Video       string   `json:"video,omitempty"`
 	Cover       string   `json:"cover,omitempty"`
+	Images      []string `json:"images,omitempty"` // 替换图片（图文笔记），本地路径或链接
 	AIGenerated bool     `json:"ai_generated,omitempty"`
 	Location    string   `json:"location,omitempty"`
 }
@@ -410,6 +411,12 @@ func (s *XiaohongshuService) EditNote(ctx context.Context, req *EditNoteRequest)
 	videoPath, coverPath, err := resolveVideoAndCover(req.Video, req.Cover)
 	if err != nil {
 		return err
+	}
+	var images []string
+	if len(req.Images) > 0 {
+		if images, err = downloader.NewImageProcessor().ProcessImages(req.Images); err != nil {
+			return fmt.Errorf("处理图片失败: %v", err)
+		}
 	}
 
 	b := newBrowser()
@@ -424,8 +431,36 @@ func (s *XiaohongshuService) EditNote(ctx context.Context, req *EditNoteRequest)
 		Tags:      req.Tags,
 		VideoPath: videoPath,
 		CoverPath: coverPath,
+		Images:    images,
 		Extras:    xiaohongshu.PostExtras{AIGenerated: req.AIGenerated, Location: req.Location},
 	})
+}
+
+// CheckTopics 检查话题是否已存在（不发布）
+func (s *XiaohongshuService) CheckTopics(ctx context.Context, tags []string) ([]xiaohongshu.TopicResult, error) {
+	b := newBrowser()
+	defer b.Close()
+	page := b.NewPage()
+	defer page.Close()
+	return xiaohongshu.CheckTopics(ctx, page, tags)
+}
+
+// DeleteNote 按标题删除笔记
+func (s *XiaohongshuService) DeleteNote(ctx context.Context, title string) error {
+	b := newBrowser()
+	defer b.Close()
+	page := b.NewPage()
+	defer page.Close()
+	return xiaohongshu.DeleteNote(ctx, page, title)
+}
+
+// NotePreview 截取笔记卡片 PNG
+func (s *XiaohongshuService) NotePreview(ctx context.Context, title string) ([]byte, error) {
+	b := newBrowser()
+	defer b.Close()
+	page := b.NewPage()
+	defer page.Close()
+	return xiaohongshu.NotePreview(ctx, page, title)
 }
 
 // publishVideo 执行视频发布
